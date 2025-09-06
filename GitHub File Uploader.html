@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub 文件上传器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#1e40af',
+                        neutral: '#f3f4f6',
+                        dark: '#1e293b'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .shadow-soft {
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            }
+            .transition-custom {
+                transition: all 0.3s ease;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <div class="container mx-auto px-4 py-12 max-w-4xl">
+        <!-- 页面标题 -->
+        <div class="text-center mb-12">
+            <h1 class="text-[clamp(2rem,5vw,3rem)] font-bold text-dark mb-4 flex items-center justify-center">
+                <i class="fa fa-github text-4xl mr-4"></i>
+                GitHub 文件上传器
+            </h1>
+            <p class="text-gray-600 text-lg">简单快速地上传文件到你的 GitHub 仓库</p>
+        </div>
+
+        <!-- 主卡片 -->
+        <div class="bg-white rounded-2xl shadow-soft p-6 md:p-8 mb-8 transform hover:scale-[1.01] transition-custom">
+            <!-- 配置表单 -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-dark mb-6 flex items-center">
+                    <i class="fa fa-cog text-primary mr-2"></i> 仓库配置
+                </h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label for="githubToken" class="block text-sm font-medium text-gray-700 mb-1">GitHub 访问令牌</label>
+                        <div class="relative">
+                            <input type="password" id="githubToken" 
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom"
+                                placeholder="ghp_..." required>
+                            <button type="button" id="toggleToken" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700">
+                                <i class="fa fa-eye-slash"></i>
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">需要 repo 权限的个人访问令牌</p>
+                    </div>
+                    
+                    <div>
+                        <label for="repoOwner" class="block text-sm font-medium text-gray-700 mb-1">仓库所有者</label>
+                        <input type="text" id="repoOwner" 
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom"
+                            placeholder="用户名或组织名" required>
+                    </div>
+                    
+                    <div>
+                        <label for="repoName" class="block text-sm font-medium text-gray-700 mb-1">仓库名称</label>
+                        <input type="text" id="repoName" 
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom"
+                            placeholder="仓库名" required>
+                    </div>
+                    
+                    <div>
+                        <label for="branchName" class="block text-sm font-medium text-gray-700 mb-1">分支名称</label>
+                        <input type="text" id="branchName" 
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom"
+                            placeholder="main 或 master" value="main">
+                    </div>
+                </div>
+                
+                <div class="mt-6">
+                    <label for="filePath" class="block text-sm font-medium text-gray-700 mb-1">文件路径 (可选)</label>
+                    <input type="text" id="filePath" 
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom"
+                        placeholder="例如: docs/ 或 images/">
+                    <p class="text-xs text-gray-500 mt-1">文件在仓库中的存储路径，留空则存放在根目录</p>
+                </div>
+            </div>
+            
+            <!-- 文件上传区域 -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-dark mb-6 flex items-center">
+                    <i class="fa fa-upload text-primary mr-2"></i> 选择文件
+                </h2>
+                
+                <div id="dropArea" class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-primary transition-custom cursor-pointer bg-neutral/50">
+                    <i class="fa fa-file-text-o text-5xl text-gray-400 mb-4"></i>
+                    <p class="text-gray-600 mb-2">拖放文件到这里，或者</p>
+                    <label class="inline-block bg-primary text-white px-6 py-2 rounded-lg hover:bg-secondary transition-custom cursor-pointer">
+                        <i class="fa fa-folder-open mr-2"></i>浏览文件
+                        <input type="file" id="fileInput" class="hidden" multiple>
+                    </label>
+                </div>
+                
+                <!-- 选中的文件列表 -->
+                <div id="fileList" class="mt-6 hidden">
+                    <h3 class="font-medium text-gray-700 mb-3">选中的文件:</h3>
+                    <ul id="selectedFiles" class="space-y-2 max-h-40 overflow-y-auto pr-2"></ul>
+                </div>
+            </div>
+            
+            <!-- 提交按钮 -->
+            <div class="text-center">
+                <button id="uploadBtn" class="bg-primary hover:bg-secondary text-white font-medium px-8 py-3 rounded-lg transition-custom disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center mx-auto">
+                    <i class="fa fa-github mr-2"></i> 上传到 GitHub
+                </button>
+            </div>
+        </div>
+        
+        <!-- 状态和结果区域 -->
+        <div id="statusArea" class="hidden bg-white rounded-2xl shadow-soft p-6 mb-8">
+            <h2 class="text-xl font-semibold text-dark mb-4 flex items-center">
+                <i class="fa fa-info-circle text-primary mr-2"></i> 上传状态
+            </h2>
+            <div id="statusMessage" class="p-4 rounded-lg border"></div>
+        </div>
+        
+        <!-- 使用说明 -->
+        <div class="bg-white rounded-2xl shadow-soft p-6">
+            <h2 class="text-xl font-semibold text-dark mb-4 flex items-center">
+                <i class="fa fa-book text-primary mr-2"></i> 使用说明
+            </h2>
+            <div class="text-gray-700 space-y-3 text-sm">
+                <p>1. 首先需要创建一个具有 <strong>repo</strong> 权限的 GitHub 个人访问令牌：</p>
+                <ul class="list-disc pl-5 ml-2">
+                    <li>登录 GitHub，进入 <strong>Settings</strong> → <strong>Developer settings</strong> → <strong>Personal access tokens</strong></li>
+                    <li>点击 <strong>Generate new token</strong>，选择 <strong>repo</strong> 权限</li>
+                    <li>生成令牌并复制保存（关闭页面后将无法再次查看）</li>
+                </ul>
+                <p>2. 填写仓库信息（所有者、仓库名、分支）</p>
+                <p>3. 选择要上传的文件，可以拖放或点击浏览按钮选择</p>
+                <p>4. 点击上传按钮，等待上传完成</p>
+                <p>yijunzhe1024</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM 元素
+        const dropArea = document.getElementById('dropArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileList = document.getElementById('fileList');
+        const selectedFiles = document.getElementById('selectedFiles');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const statusArea = document.getElementById('statusArea');
+        const statusMessage = document.getElementById('statusMessage');
+        const githubToken = document.getElementById('githubToken');
+        const repoOwner = document.getElementById('repoOwner');
+        const repoName = document.getElementById('repoName');
+        const branchName = document.getElementById('branchName');
+        const filePath = document.getElementById('filePath');
+        const toggleToken = document.getElementById('toggleToken');
+        
+        // 存储选中的文件
+        let files = [];
+        
+        // 切换令牌可见性
+        toggleToken.addEventListener('click', () => {
+            const type = githubToken.getAttribute('type') === 'password' ? 'text' : 'password';
+            githubToken.setAttribute('type', type);
+            toggleToken.innerHTML = type === 'password' ? '<i class="fa fa-eye-slash"></i>' : '<i class="fa fa-eye"></i>';
+        });
+        
+        // 拖放功能
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, preventDefaults, false);
+        });
+        
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropArea.addEventListener(eventName, highlight, false);
+        });
+        
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, unhighlight, false);
+        });
+        
+        function highlight() {
+            dropArea.classList.add('border-primary');
+            dropArea.classList.add('bg-primary/5');
+        }
+        
+        function unhighlight() {
+            dropArea.classList.remove('border-primary');
+            dropArea.classList.remove('bg-primary/5');
+        }
+        
+        // 处理文件拖放
+        dropArea.addEventListener('drop', handleDrop, false);
+        
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const droppedFiles = dt.files;
+            handleFiles(droppedFiles);
+        }
+        
+        // 处理文件选择
+        fileInput.addEventListener('change', function() {
+            handleFiles(this.files);
+        });
+        
+        // 点击上传区域触发文件选择
+        dropArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+        
+        // 处理选中的文件
+        function handleFiles(selectedFiles) {
+            if (selectedFiles.length === 0) return;
+            
+            // 清空现有文件列表
+            files = [];
+            this.selectedFiles.innerHTML = '';
+            
+            // 添加新文件
+            for (let i = 0; i < selectedFiles.length; i++) {
+                files.push(selectedFiles[i]);
+                addFileToUI(selectedFiles[i]);
+            }
+            
+            // 显示文件列表
+            fileList.classList.remove('hidden');
+        }
+        
+        // 添加文件到UI
+        function addFileToUI(file) {
+            const li = document.createElement('li');
+            li.className = 'flex items-center justify-between p-2 bg-neutral rounded-lg';
+            
+            const fileInfo = document.createElement('div');
+            fileInfo.className = 'flex items-center';
+            
+            const icon = document.createElement('i');
+            icon.className = file.type.startsWith('image/') ? 'fa fa-file-image-o text-primary mr-2' : 
+                            file.type.startsWith('text/') ? 'fa fa-file-text-o text-primary mr-2' : 
+                            'fa fa-file-o text-primary mr-2';
+            
+            const fileName = document.createElement('span');
+            fileName.textContent = file.name;
+            
+            const fileSize = document.createElement('span');
+            fileSize.className = 'text-xs text-gray-500 ml-2';
+            fileSize.textContent = formatFileSize(file.size);
+            
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'text-gray-400 hover:text-red-500 transition-custom';
+            removeBtn.innerHTML = '<i class="fa fa-times"></i>';
+            removeBtn.onclick = function() {
+                // 从数组中移除文件
+                const index = files.findIndex(f => f.name === file.name && f.size === file.size);
+                if (index !== -1) {
+                    files.splice(index, 1);
+                }
+                
+                // 从UI中移除
+                li.remove();
+                
+                // 如果没有文件了，隐藏文件列表
+                if (files.length === 0) {
+                    fileList.classList.add('hidden');
+                }
+            };
+            
+            fileInfo.appendChild(icon);
+            fileInfo.appendChild(fileName);
+            fileInfo.appendChild(fileSize);
+            li.appendChild(fileInfo);
+            li.appendChild(removeBtn);
+            
+            selectedFiles.appendChild(li);
+        }
+        
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        // 上传按钮点击事件
+        uploadBtn.addEventListener('click', uploadFiles);
+        
+        // 上传文件到GitHub
+        async function uploadFiles() {
+            // 验证输入
+            if (!githubToken.value) {
+                showStatus('请输入GitHub访问令牌', 'error');
+                return;
+            }
+            
+            if (!repoOwner.value) {
+                showStatus('请输入仓库所有者', 'error');
+                return;
+            }
+            
+            if (!repoName.value) {
+                showStatus('请输入仓库名称', 'error');
+                return;
+            }
+            
+            if (files.length === 0) {
+                showStatus('请选择要上传的文件', 'error');
+                return;
+            }
+            
+            // 禁用上传按钮
+            uploadBtn.disabled = true;
+            uploadBtn.innerHTML = '<i class="fa fa-spinner fa-spin mr-2"></i> 上传中...';
+            
+            // 显示状态区域
+            showStatus('<div class="flex justify-center"><i class="fa fa-spinner fa-spin text-primary text-2xl"></i></div><p class="text-center mt-3">正在准备上传...</p>', 'info');
+            
+            try {
+                // 获取分支的最新SHA
+                const branchSha = await getBranchSha();
+                
+                // 逐个上传文件
+                const results = [];
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    showStatus(`正在上传 ${i+1}/${files.length}: ${file.name}`, 'info');
+                    
+                    try {
+                        const result = await uploadFileToGitHub(file, branchSha);
+                        results.push({
+                            name: file.name,
+                            status: 'success',
+                            message: `上传成功: <a href="${result.html_url}" target="_blank" class="text-primary hover:underline">查看文件</a>`
+                        });
+                    } catch (error) {
+                        results.push({
+                            name: file.name,
+                            status: 'error',
+                            message: `上传失败: ${error.message}`
+                        });
+                    }
+                }
+                
+                // 显示结果
+                let resultHtml = '<h3 class="font-medium mb-3">上传结果:</h3><ul class="space-y-2">';
+                results.forEach(result => {
+                    resultHtml += `<li class="p-2 rounded-lg ${result.status === 'success' ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'}">`;
+                    resultHtml += `<span class="font-medium">${result.name}</span>: `;
+                    resultHtml += `<span>${result.message}</span>`;
+                    resultHtml += '</li>';
+                });
+                resultHtml += '</ul>';
+                
+                showStatus(resultHtml, results.some(r => r.status === 'error') ? 'error' : 'success');
+                
+            } catch (error) {
+                showStatus(`准备上传时出错: ${error.message}`, 'error');
+            } finally {
+                // 恢复上传按钮
+                uploadBtn.disabled = false;
+                uploadBtn.innerHTML = '<i class="fa fa-github mr-2"></i> 上传到 GitHub';
+            }
+        }
+        
+        // 获取分支的最新SHA
+        async function getBranchSha() {
+            const apiUrl = `https://api.github.com/repos/${repoOwner.value}/${repoName.value}/branches/${branchName.value}`;
+            
+            const response = await fetch(apiUrl, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `token ${githubToken.value}`,
+                    'Accept': 'application/vnd.github.v3+json'
+                }
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.message || `无法获取分支信息 (${response.status})`);
+            }
+            
+            const data = await response.json();
+            return data.commit.sha;
+        }
+        
+        // 上传单个文件到GitHub
+        async function uploadFileToGitHub(file, branchSha) {
+            // 构建文件路径
+            let fileTargetPath = file.name;
+            if (filePath.value) {
+                // 确保路径以斜杠结尾
+                const pathWithSlash = filePath.value.endsWith('/') ? filePath.value : `${filePath.value}/`;
+                fileTargetPath = `${pathWithSlash}${file.name}`;
+            }
+            
+            // 读取文件内容并转换为Base64
+            const content = await readFileAsBase64(file);
+            
+            const apiUrl = `https://api.github.com/repos/${repoOwner.value}/${repoName.value}/contents/${fileTargetPath}`;
+            
+            const response = await fetch(apiUrl, {
+                method: 'PUT',
+                headers: {
+                    'Authorization': `token ${githubToken.value}`,
+                    'Accept': 'application/vnd.github.v3+json',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    message: `Upload ${file.name} via uploader`,
+                    content: content,
+                    branch: branchName.value,
+                    sha: branchSha // 最新的commit SHA，用于处理冲突
+                })
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.message || `上传失败 (${response.status})`);
+            }
+            
+            return await response.json();
+        }
+        
+        // 读取文件并转换为Base64
+        function readFileAsBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => {
+                    // 移除DataURL前缀，只保留Base64内容
+                    const base64String = reader.result.split(',')[1];
+                    resolve(base64String);
+                };
+                reader.onerror = reject;
+            });
+        }
+        
+        // 显示状态消息
+        function showStatus(message, type = 'info') {
+            statusArea.classList.remove('hidden');
+            
+            // 设置状态样式
+            if (type === 'success') {
+                statusMessage.className = 'p-4 rounded-lg border border-green-200 bg-green-50 text-green-800';
+            } else if (type === 'error') {
+                statusMessage.className = 'p-4 rounded-lg border border-red-200 bg-red-50 text-red-800';
+            } else {
+                statusMessage.className = 'p-4 rounded-lg border border-blue-200 bg-blue-50 text-blue-800';
+            }
+            
+            // 设置消息内容
+            statusMessage.innerHTML = message;
+            
+            // 滚动到状态区域
+            statusArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    </script>
+</body>
+</html>
